@@ -45,6 +45,9 @@
     .thumb { width: 44px; height: 56px; object-fit: cover; border-radius: 4px; background: #eee; display: block; }
     .tag { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 12px; background: #eee; }
     .tag.new { background: tomato; color: #fff; }
+    .tag.out { background: #111; color: #fff; }
+    .check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: #222; cursor: pointer; }
+    .check input { width: 18px; height: 18px; accent-color: tomato; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .empty { text-align: center; color: #999; padding: 30px 0; }
 
@@ -177,6 +180,10 @@
         </div>
 
         <div class="full">
+          <label class="check"><input type="checkbox" id="fOutOfStock"> Out of Stock</label>
+        </div>
+
+        <div class="full">
           <label>Image *</label>
           <div class="img-row">
             <img id="imgPreview" class="img-preview" alt="">
@@ -232,7 +239,7 @@
     name: $("fName"), category: $("fCategory"), badge: $("fBadge"),
     price: $("fPrice"), old: $("fOld"), image: $("fImage"), imageFile: $("fImageFile"),
     preview: $("imgPreview"), desc: $("fDesc"), sizes: $("sizes"), priceHint: $("priceHint"),
-    toast: $("toast")
+    toast: $("toast"), outOfStock: $("fOutOfStock")
   };
 
   /* ---------- تخزين مؤقت ---------- */
@@ -273,6 +280,7 @@
       if (p.oldPrice) lines.push(`    oldPrice: ${p.oldPrice}`);
       lines.push(`    image: ${JSON.stringify(p.image)}`);
       if (p.badge) lines.push(`    badge: ${JSON.stringify(p.badge)}`);
+      if (p.outOfStock) lines.push(`    outOfStock: true`);
       if (p.description) lines.push(`    description: ${JSON.stringify(p.description)}`);
       if (p.sizes && p.sizes.length) {
         const sz = p.sizes.map((s) =>
@@ -299,12 +307,13 @@
     el.rows.innerHTML = list.length ? list.map((p) => `
       <tr class="${p.id === editingId ? "active-row" : ""}">
         <td><img class="thumb" src="${esc(p.image)}" alt="" onerror="this.style.visibility='hidden'"></td>
-        <td><b>${esc(p.name)}</b>${p.badge ? ` <span class="tag new">${esc(p.badge)}</span>` : ""}
+        <td><b>${esc(p.name)}</b>${p.badge ? ` <span class="tag new">${esc(p.badge)}</span>` : ""}${p.outOfStock ? ` <span class="tag out">Out of Stock</span>` : ""}
             ${p.sizes && p.sizes.length ? `<div class="hint">${p.sizes.map((s) => esc(s.label)).join(" · ")}</div>` : ""}</td>
         <td><span class="tag">${CATS[p.category] || esc(p.category)}</span></td>
         <td>${p.price}${p.oldPrice ? ` <s style="color:#aaa">${p.oldPrice}</s>` : ""}</td>
         <td><div class="row-actions">
           <button class="btn-dark btn-sm" data-act="edit" data-id="${p.id}">Edit</button>
+          <button class="btn-dark btn-sm" data-act="stock" data-id="${p.id}">${p.outOfStock ? "Mark in stock" : "Mark out of stock"}</button>
           <button class="btn-dark btn-sm" data-act="dup" data-id="${p.id}">Duplicate</button>
           <button class="btn-danger btn-sm" data-act="del" data-id="${p.id}">Delete</button>
         </div></td>
@@ -362,6 +371,7 @@
     el.price.value = p && p.price != null ? p.price : "";
     el.old.value = p && p.oldPrice ? p.oldPrice : "";
     el.image.value = p ? p.image : "";
+    el.outOfStock.checked = !!(p && p.outOfStock);
     el.desc.value = p && p.description ? p.description.replace(/<br\s*\/?>/gi, "\n") : "";
     el.sizes.innerHTML = "";
     if (p && p.sizes) p.sizes.forEach(addSizeRow);
@@ -409,6 +419,7 @@
     p.image = el.image.value.trim();
     const badge = el.badge.value.trim();
     if (badge) p.badge = badge;
+    if (el.outOfStock.checked) p.outOfStock = true;
     const desc = el.desc.value.trim().replace(/\r?\n/g, "<br>");
     if (desc) p.description = desc;
     if (sizes.length) {
@@ -438,6 +449,12 @@
     if (b.dataset.act === "edit") {
       fillForm(p);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    if (b.dataset.act === "stock") {
+      if (p.outOfStock) delete p.outOfStock; else p.outOfStock = true;
+      if (editingId === id) el.outOfStock.checked = !!p.outOfStock;
+      saveDraft();
+      toast(p.outOfStock ? "Marked out of stock" : "Marked in stock");
     }
     if (b.dataset.act === "dup") {
       const copy = JSON.parse(JSON.stringify(p));
